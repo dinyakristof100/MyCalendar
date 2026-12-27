@@ -57,6 +57,34 @@ void main() {
     expect(remindersFor(event), isEmpty);
   });
 
+  test(
+    'a lenémított eseményről semmikor nem szólunk, a többiről igen',
+    () async {
+      addTearDown(() => prefs.remove('mutedEvents'));
+      final event = _event(DateTime(2026, 7, 23, 14, 30));
+      final other = CalendarEvent(
+        id: '2',
+        title: 'Másik',
+        at: event.at,
+        allDay: false,
+      );
+      final before = remindersSignature([event]);
+
+      await setWantsReminders('1', false);
+      expect(remindersFor(event), isEmpty);
+      expect(
+        remindersFor(_event(DateTime(2026, 7, 23), allDay: true)),
+        isEmpty,
+      );
+      expect(remindersFor(other), hasLength(2));
+      // Az ujjlenyomat is változik — ettől törlődnek a már beütemezettek.
+      expect(remindersSignature([event]), isNot(before));
+
+      await setWantsReminders('1', true);
+      expect(remindersSignature([event]), before);
+    },
+  );
+
   test('az ujjlenyomat csak akkor változik, ha az ütemezés is', () {
     final events = [_event(DateTime(2026, 7, 23, 14, 30))];
     // Ugyanaz a lista újra lekérve: nincs mit újraütemezni.

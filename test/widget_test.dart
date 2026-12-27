@@ -260,6 +260,39 @@ void main() {
     );
   });
 
+  testWidgets('esemény-űrlap: az értesítés alapból be van kapcsolva, és a '
+      'kikapcsolása a létrejött eseményre mentődik', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1080, 2400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    addTearDown(() => prefs.remove('mutedEvents'));
+    const channel = MethodChannel('mycalendar/device_calendar');
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(
+      channel,
+      (call) async => call.method == 'createEvent' ? '42' : <Object?>[],
+    );
+    addTearDown(
+      () =>
+          messenger.setMockMethodCallHandler(channel, (_) async => <Object?>[]),
+    );
+
+    await tester.pumpWidget(_appWith(const AsyncValue.data(AuthUser('Teszt'))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+
+    final toggle = find.widgetWithText(SwitchListTile, 'Értesítést kérek');
+    expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    await tester.tap(toggle);
+    await tester.enterText(find.widgetWithText(TextField, 'Cím'), 'Csendes');
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mentés a naptárba'));
+    await tester.pumpAndSettle();
+
+    expect(prefs.getStringList('mutedEvents'), ['42']);
+  });
+
   testWidgets('beosztás: tétel felvitele, napi és heti nézet', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1080, 2400));
     addTearDown(() => tester.binding.setSurfaceSize(null));

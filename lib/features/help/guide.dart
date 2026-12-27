@@ -54,7 +54,9 @@ const guideTopics = <GuideTopic>[
         'Beállítások → Események alatt átkapcsolhatod. A mentés a telefonod '
         'naptárába írja az eseményt, és emlékeztetőt is kapsz róla: egy '
         'nappal és egy órával előtte. Ezeket — és az esti edzés-kérdést — a '
-        'Beállítások → Értesítések alatt külön-külön ki is kapcsolhatod.',
+        'Beállítások → Értesítések alatt külön-külön ki is kapcsolhatod. Ha '
+        'csak egy eseményről nem kérsz értesítést, az űrlapján kapcsold ki az '
+        '„Értesítést kérek” kapcsolót.',
   ),
   GuideTopic(
     icon: Icons.group_outlined,

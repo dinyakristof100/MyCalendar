@@ -9,6 +9,7 @@ import 'calendar_service.dart';
 import 'event_categories.dart';
 import 'event_groups.dart';
 import 'guest_field.dart';
+import 'reminders.dart';
 
 /// Esemény felvitele vagy szerkesztése. `true`-val záródik, ha az esemény be is
 /// került / módosult a naptárban — a hívónak ilyenkor kell frissítenie a listát.
@@ -57,6 +58,9 @@ class _EventFormState extends ConsumerState<_EventForm> {
   /// az űrlapon várakozik, és a mentés köti rá a létrejött eseményre.
   String? _categoryId;
   bool _allDay = false;
+
+  /// Kér-e értesítést erről az eseményről (lásd [wantsReminders]).
+  bool _remind = true;
   bool _saving = false;
 
   /// Csak új eseménynél állítható. Meglévő sorozatnál a szabályt változatlanul
@@ -73,6 +77,7 @@ class _EventFormState extends ConsumerState<_EventForm> {
       _title.text = editing.title;
       _categoryId = ref.read(categoriesProvider).of(editing.id)?.id;
       _allDay = editing.allDay;
+      _remind = wantsReminders(editing.id);
       _start = editing.at;
       // Egész naposnál az `end` az utolsó nap (vagy egynaposnál semmi) — a +1
       // óra csak arra kell, hogy a kapcsolót kikapcsolva legyen értelmes
@@ -214,6 +219,7 @@ class _EventFormState extends ConsumerState<_EventForm> {
           rrule: editing.rrule,
         );
         await categories.assign(editing.id, categoryId);
+        await setWantsReminders(editing.id, _remind);
         if (guests.isNotEmpty) {
           await addGuests(editing.id, guests);
           // A részletek lapja ebből olvassa a meghívottakat — az új sorok csak
@@ -241,6 +247,7 @@ class _EventFormState extends ConsumerState<_EventForm> {
         if (id != null && categoryId != null) {
           await categories.assign(id, categoryId);
         }
+        if (id != null) await setWantsReminders(id, _remind);
       }
       if (mounted) Navigator.pop(context, true);
     } on PlatformException catch (e) {
@@ -446,6 +453,29 @@ class _EventFormState extends ConsumerState<_EventForm> {
                       ],
                     ],
                   ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              AppCard(
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: SwitchListTile(
+                  value: _remind,
+                  onChanged: (value) => setState(() => _remind = value),
+                  title: const Text('Értesítést kérek'),
+                  subtitle: Text(
+                    _remind
+                        ? 'A Beállításokban bekapcsolt időpontokban szólunk.'
+                        : 'Erről az eseményről nem küldünk értesítést.',
+                  ),
+                  secondary: Icon(
+                    _remind
+                        ? Icons.notifications_active_outlined
+                        : Icons.notifications_off_outlined,
+                  ),
+                  dense: true,
                 ),
               ),
               // Meglévő eseménynél nincs itt: az ismétlődés átállítása a

@@ -2,6 +2,7 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/notifications.dart';
+import '../../core/prefs.dart';
 import 'calendar_service.dart';
 
 /// Egész napos eseménynél a kezdés helyi éjfél, így az „egy nappal korábban”
@@ -36,10 +37,35 @@ const _details = NotificationDetails(
   iOS: DarwinNotificationDetails(),
 );
 
+const _mutedKey = 'mutedEvents';
+
+/// A lenémított események azonosítói. Csak a kikapcsoltakat tároljuk, tehát
+/// ami nincs benne, arról szólunk.
+List<String> _mutedEvents() => prefs.getStringList(_mutedKey) ?? const [];
+
+/// Kér-e a felhasználó értesítést erről az eseményről (az űrlap kapcsolója).
+bool wantsReminders(String eventId) => !_mutedEvents().contains(eventId);
+
+/// Az esemény értesítésének ki- vagy bekapcsolása. Ismétlődőnél az azonosító a
+/// sorozaté, tehát minden előfordulásra hat. Az újraütemezés a lista
+/// frissítésével jön, mint minden más eseménymódosításnál.
+///
+/// Szándékosan NEM megy a felhőbe (nincs a `syncedKeys` között): az azonosító
+/// eszközspecifikus, másik telefonon egy idegen eseményt hallgattatna el
+/// némán. A címmel párosítva biztonságos volna, de az esemény tartalma az
+/// adatkezelési tájékoztató szerint nem kerülhet szerverre.
+Future<void> setWantsReminders(String eventId, bool on) =>
+    prefs.setStringList(_mutedKey, [
+      for (final id in _mutedEvents())
+        if (id != eventId) id,
+      if (!on) eventId,
+    ]);
+
 /// Egy esemény emlékeztetői: 24 órával előtte, és időpontos eseménynél egy
 /// órával előtte is. A `slot` az azonosító-eltolás (0/1), hogy a két értesítés
 /// ne írja felül egymást. Mindkét fajta külön kikapcsolható a beállításokban —
-/// a kikapcsolt ág egyszerűen kimarad a listából.
+/// a kikapcsolt ág egyszerűen kimarad a listából. A lenémított eseménynek
+/// ([wantsReminders]) egy sincs.
 ///
 /// A 24 órás emlékeztető fali óra szerint számol (nap − 1), nem 24 óra
 /// kivonásával — így a nyári időszámítás váltásának hetében sem csúszik el egy
@@ -47,6 +73,7 @@ const _details = NotificationDetails(
 List<({DateTime when, String body, int slot})> remindersFor(
   CalendarEvent event,
 ) {
+  if (!wantsReminders(event.id)) return const [];
   final at = event.at;
   final start = formatStart(event);
   if (event.allDay) {
